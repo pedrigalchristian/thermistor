@@ -22,5 +22,11 @@ rad.json
 TestResults.xml
 #Specific dev work
 ./dev/
+<<<<<<< HEAD
 # Platformio 
 .pio/
+=======
+
+#Any DS Store
+*.DS_Store
+>>>>>>> main
