@@ -22,3 +22,6 @@ rad.json
 TestResults.xml
 #Specific dev work
 ./dev/
+
+#Any DS Store
+*.DS_Store
