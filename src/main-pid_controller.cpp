@@ -56,7 +56,8 @@ void loop()
 
     duty_cycle_percent = (output * PWM_MAX) / PWM_MAX;
 
-   
+   constrain(duty_cycle_percent, 0, 100);
+
     // Polling method
     if ( ( curr_time - prev_time ) >= period_seconds*duty_cycle_percent )
     {
@@ -75,4 +76,9 @@ void loop()
 long map(long i, long x_i, long x_o, long y_i, long y_o)
 {
     return ((((float)y_o - (float)y_i)/((float)x_o - (float)x_i)) * (float)i);
+}
+
+float mapVoltageToTemp(float voltage)
+{
+    return (voltage - 0.5) / 100;
 }
