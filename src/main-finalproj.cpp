@@ -9,14 +9,15 @@
 #define R_FAN_PIN 10   // Right fan PWM pin
 
 // BOUNDS
-#define PWM_MAX 255
+#define PWM_MAX 235
+#define PWM_SOFT_MIN 50
 #define PWM_MIN 0
 #define RPM_MIN 0
 #define RPM_MAX 5300
 #define ANALOG_MAX 1023.0
-#define ANALOG_MIN 0
-#define MAX_ANGLE 5
-#define MIN_ANGLE -5
+#define ANALOG_MIN 0.0
+#define MAX_ANGLE 15.0
+#define MIN_ANGLE -15.0
 
 // User Interface Pins
 #define POT1_PIN A2    // P-term potentiometer
@@ -34,14 +35,15 @@
     Serial.print(dlim)
 ;
 
-#define ANGLE_RESOLUTION_DIGITS 2
+#define ANGLE_RESOLUTION_DIGITS 3
 #define ANGLE_RESOLUTION_TOLERANCE 2
+#define CIRCULAR_ARRAY_SIZE 5
 
 Adafruit_MPU6050 mpu;
 LiquidCrystal_I2C lcd(0x27, 20, 4); // Set the LCD I2C address
 
 // Maximum PID term values
-const double max_P = 100.0, max_I = 5.0, max_D = 100.0;
+const double max_P = 200.0, max_I = 50.0, max_D = 200.0;
 
 // Global variables for PID control
 double lastError = 0.0; // Last angle error
@@ -53,6 +55,7 @@ int pwmValueL, pwmValueR = 0; // PWMValues for Left and Right Fan
 
 double currentAngle;
 double desiredAngle;
+double sampleAngle;
 double error;
 double pidOut;
 int pwmOut;
@@ -63,6 +66,8 @@ double lastDesiredAngle;
 double minPidOutput = 0;
 double maxPidOutput = 0;
 float output[2];
+float movingAverage[CIRCULAR_ARRAY_SIZE] = {0};
+int idx = 0;
 
 bool hasDesiredAngleChanged;
 
@@ -88,7 +93,7 @@ double getDesiredAngle() {
   if (digitalRead(SW4_PIN) == HIGH) {
     return 0; // The MPU knows what 0 angle is without intervention
   } else {
-    return map(analogRead(POT4_PIN), ANALOG_MIN, ANALOG_MAX, MIN_ANGLE, MAX_ANGLE);
+    return map((float)analogRead(POT4_PIN), ANALOG_MIN, ANALOG_MAX, MIN_ANGLE, MAX_ANGLE);
   }
 }
 
@@ -119,11 +124,22 @@ int calculatePWM(double pidOutput) {
 
 float* calculateDifferentialPWM(float output[], double pwmOutput, float basePwm) {
     // float* output = (float*)malloc(sizeof(float) * 2); // Dynamically allocate array of 2 integers
-
+    
     output[0] = basePwm + pwmOutput/2;
     output[1] = basePwm - pwmOutput/2;
 
+    output[0] = constrain(int(output[0]), PWM_SOFT_MIN, PWM_MAX);
+    output[1] = constrain(int(output[1]), PWM_SOFT_MIN, PWM_MAX);
+
     return output;
+}
+
+float getMovingAverage(float array[], int idx, float val, int arrSize) {
+  
+  array[idx] = val;
+  float sum = 0;
+  for ( int i = 0; i < arrSize; i++ ) sum += array[i];
+  return sum / arrSize;
 }
 
 void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int commandedRPML, int commandedRPMR) {
@@ -177,15 +193,32 @@ void setup() {
 }
 
 void loop() {
+
+  idx = idx % CIRCULAR_ARRAY_SIZE;
+  //printt("Index: ", idx, "\t");
+
+
   checkPIDSettings();
   updatePIDTerms();
-  currentAngle = getCurrentAngle();
+  sampleAngle = getCurrentAngle();
+  currentAngle = getMovingAverage(movingAverage, idx, sampleAngle, CIRCULAR_ARRAY_SIZE);
+
+  // for (int i = 0; i < CIRCULAR_ARRAY_SIZE; i++)
+  // {
+  //   Serial.print(i);
+  //   printt(": ", movingAverage[i], ", ");
+  // }
+  // Serial.println("\n\n");
   desiredAngle = getDesiredAngle();
+  printt("Desired Angle: ", desiredAngle, "\t");
   error = desiredAngle - currentAngle;
+
+  printt("Sample Angle: ", sampleAngle, "\t");
+  printt("Current Angle: ", currentAngle, "\t");
 
   printt("Error: ", error, "\t");
   // printt("Same Setpoint?: ", desiredAngle == lastDesiredAngle, "\t");
-  // printt("Desired - lastDesired: ", (desiredAngle - lastDesiredAngle)*ANGLE_RESOLUTION_DIGITS, "\t");
+  //printt("Desired - lastDesired: ", (desiredAngle - lastDesiredAngle)*ANGLE_RESOLUTION_DIGITS, "\t");
 
   // Check if Desired Angle 
   hasDesiredAngleChanged = (abs((desiredAngle - lastDesiredAngle)*ANGLE_RESOLUTION_DIGITS) > ANGLE_RESOLUTION_TOLERANCE);
@@ -213,7 +246,7 @@ void loop() {
   printt("pwmOut: ", pwmOut, "\t");
 
   // Calculate Differential RPM from pwmOut
-  calculateDifferentialPWM(output, pwmOut, 3*(PWM_MAX - PWM_MIN)/5);
+  calculateDifferentialPWM(output, pwmOut, (PWM_MAX - PWM_MIN)/2);
 
   printt("Left Fan PWM: ", output[1], "\t");
   printt("Right Fan PWM: ", output[0], "\n");
@@ -232,6 +265,8 @@ void loop() {
   // Save desired angle into the next loop iteration
   lastDesiredAngle = desiredAngle;
 
-  delay(500);
+  delay(100);
+
+  idx++;
 }
 
