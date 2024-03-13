@@ -44,6 +44,8 @@ unsigned long currTime = millis();
 unsigned long prevTime = currTime;
 unsigned long diffTIme = 500; // millis
 
+// Storage of previous desired angle for Windup
+double prevDesiredAngle;
 
 void checkPIDSettings() {
   useP = digitalRead(SW1_PIN) == HIGH;
@@ -86,12 +88,14 @@ double getDesiredAngle() {
   }
 }
 
-double controlAngle(double error) {
+double controlAngle(double error, bool windUp) {
   if (useI) {
     integral += error;
   } else {
     integral = 0;
   }
+
+  if (windUp) integral = 0;
 
   double derivative = error - lastError;
   double pidOutput = 0;
@@ -163,7 +167,7 @@ void loop() {
   double error = desiredAngle - currentAngle;
 
   // Update PID output based on current control settings
-  double pidOutput = controlAngle(error);
+  double pidOutput = controlAngle(error, prevDesiredAngle != desiredAngle);
 
   // Determine ESC thrust based on PID output
   int thrustR = minPWMThrust;
@@ -189,6 +193,10 @@ void loop() {
     prevTime = currTime;
   } 
   
+
+  // Update previous desired Angle
+  prevDesiredAngle = desiredAngle;
+
   delay(LOOP_DELAY);
 
 }
