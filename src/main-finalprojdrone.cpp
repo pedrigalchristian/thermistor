@@ -15,6 +15,7 @@
 #define SW2_PIN 51     // I-term toggle switch
 #define SW3_PIN 52     // D-term toggle switch
 #define SW4_PIN 53     // Desired position vs. GO_HOME toggle switch
+#define LOOP_DELAY 75
 
 Adafruit_MPU6050 mpu;
 LiquidCrystal_I2C lcd(0x27, 20, 4); // Set the LCD I2C address
@@ -38,60 +39,11 @@ double readings[numReadings]; // Array to store the readings
 int readIndex = 0; // Index of the current reading
 double total = 0; // Running total of the readings
 
-void setup() {
-  Serial.begin(9600);
-  pinMode(R_ESC_PIN, OUTPUT);
+// Polling method for updating LCD
+unsigned long currTime = millis();
+unsigned long prevTime = currTime;
+unsigned long diffTIme = 500; // millis
 
-  if (!mpu.begin()) {
-    Serial.println("Failed to find MPU6050 chip");
-    while (1) delay(10);
-  }
-
-  mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
-  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
-  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
-  Serial.println("MPU6050 Found!");
-
-  lcd.init();
-  lcd.backlight();
-
-  // Initialize the right prop to start spinning
-  analogWrite(R_ESC_PIN, maxPWM);
-  delay(2000); // Give the prop time to start spinning
-}
-
-void loop() {
-  checkPIDSettings();
-  updatePIDTerms();
-  double currentAngle = getCurrentAngle();
-  double desiredAngle = getDesiredAngle();
-  double error = desiredAngle - currentAngle;
-
-  // Update PID output based on current control settings
-  double pidOutput = controlAngle(error);
-
-  // Determine ESC thrust based on PID output
-  int thrustR = minPWMThrust;
-  
-  if (useP || useI || useD) {
-    if (pidOutput > 0) {
-      thrustR = minPWMThrust + pidOutput;
-      // Ensure thrust value is within valid range (minPWMThrust-maxPWM)
-      thrustR = constrain(thrustR, minPWMThrust, maxPWM);
-    }
-  } else {
-    // If all PID terms are disabled, set the thrust to minPWMIdle
-    thrustR = minPWMIdle;
-  }
-
-  // Write the actual PWM to the ESC pin
-  analogWrite(R_ESC_PIN, thrustR);
-
-  // Update LCD with the accurate commanded thrust value
-  updateLCD(currentAngle, desiredAngle, pidOutput, thrustR);
-
-  delay(250);
-}
 
 void checkPIDSettings() {
   useP = digitalRead(SW1_PIN) == HIGH;
@@ -179,4 +131,64 @@ void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int t
   lcd.setCursor(0, 3);
   lcd.print("PID Out:");
   lcd.print(pidOutput, 1);
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(R_ESC_PIN, OUTPUT);
+
+  if (!mpu.begin()) {
+    Serial.println("Failed to find MPU6050 chip");
+    while (1) delay(10);
+  }
+
+  mpu.setAccelerometerRange(MPU6050_RANGE_8_G);
+  mpu.setGyroRange(MPU6050_RANGE_500_DEG);
+  mpu.setFilterBandwidth(MPU6050_BAND_21_HZ);
+  Serial.println("MPU6050 Found!");
+
+  lcd.init();
+  lcd.backlight();
+
+  // Initialize the right prop to start spinning
+  analogWrite(R_ESC_PIN, maxPWM);
+  delay(2000); // Give the prop time to start spinning
+}
+
+void loop() {
+  checkPIDSettings();
+  updatePIDTerms();
+  double currentAngle = getCurrentAngle();
+  double desiredAngle = getDesiredAngle();
+  double error = desiredAngle - currentAngle;
+
+  // Update PID output based on current control settings
+  double pidOutput = controlAngle(error);
+
+  // Determine ESC thrust based on PID output
+  int thrustR = minPWMThrust;
+  
+  if (useP || useI || useD) {
+    if (pidOutput > 0) {
+      thrustR = minPWMThrust + pidOutput;
+      // Ensure thrust value is within valid range (minPWMThrust-maxPWM)
+      thrustR = constrain(thrustR, minPWMThrust, maxPWM);
+    }
+  } else {
+    // If all PID terms are disabled, set the thrust to minPWMIdle
+    thrustR = minPWMIdle;
+  }
+
+  // Write the actual PWM to the ESC pin
+  analogWrite(R_ESC_PIN, thrustR);
+
+  // Update LCD with the accurate commanded thrust value using polling method
+  currTime = millis();
+  if ( currTime - prevTime > diffTIme ) {
+    updateLCD(currentAngle, desiredAngle, pidOutput, thrustR);
+    prevTime = currTime;
+  } 
+  
+  delay(LOOP_DELAY);
+
 }
