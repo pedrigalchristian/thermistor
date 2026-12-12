@@ -1,4 +1,13 @@
 %% plant.m
+% PLANT  Model and tune temperature control of the heater plant.
+%
+%   Simulates plant_model.slx, a first-order thermal plant (time constant
+%   tau = 190 s, steady-state gain C = 9 C, ambient T_0 = 23 C), for a step
+%   up and a step down, and marks the 63% (one time constant) point. Then
+%   simulates closed_loop_control.slx with P, PD, and PID controllers at
+%   several gains and saves the comparison plots.
+%
+%   Requires Simulink and the .slx models in this folder.
 
 close all; clear; clc;
 

@@ -1,3 +1,14 @@
+/**
+ * @file main-finalprojdrone.cpp
+ * @brief Single-propeller variant of the beam balancer
+ *        (PlatformIO env: finalprojdrone, Arduino Mega).
+ *
+ * Same tunable PID controller as main-finalproj.cpp, but drives one
+ * brushless motor through an ESC. The PID output only adds thrust above a
+ * minimum; with every term switched off the motor idles.
+ *
+ * @author Christian Pedrigal
+ */
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_MPU6050.h>
@@ -47,18 +58,21 @@ unsigned long diffTIme = 500; // millis
 // Storage of previous desired angle for Windup
 double prevDesiredAngle;
 
+/** @brief Read the P, I, and D toggle switches into useP/useI/useD. */
 void checkPIDSettings() {
   useP = digitalRead(SW1_PIN) == HIGH;
   useI = digitalRead(SW2_PIN) == HIGH;
   useD = digitalRead(SW3_PIN) == HIGH;
 }
 
+/** @brief Scale the three gain potentiometers onto 0..max_P, max_I, max_D. */
 void updatePIDTerms() {
   P_term = analogRead(POT1_PIN) / 1023.0 * max_P;
   I_term = analogRead(POT2_PIN) / 1023.0 * max_I;
   D_term = analogRead(POT3_PIN) / 1023.0 * max_D;
 }
 
+/** @brief Beam angle in degrees, averaged over the last numReadings samples. */
 double getCurrentAngle() {
   sensors_event_t a, g, temp;
   mpu.getEvent(&a, &g, &temp);
@@ -80,6 +94,11 @@ double getCurrentAngle() {
   return average;
 }
 
+/**
+ * @brief Target angle in degrees.
+ * @return 0 when the home switch is on, otherwise the setpoint potentiometer
+ *         mapped onto the allowed angle range.
+ */
 double getDesiredAngle() {
   if (digitalRead(SW4_PIN) == HIGH) {
     return 0; // The MPU knows what 0 angle is without intervention
@@ -88,6 +107,12 @@ double getDesiredAngle() {
   }
 }
 
+/**
+ * @brief One PID step using whichever terms are enabled.
+ * @param error Desired minus current angle (degrees)
+ * @param windUp If true, reset the integral (used when the setpoint changes)
+ * @return Controller output
+ */
 double controlAngle(double error, bool windUp) {
   if (useI) {
     integral += error;
@@ -108,6 +133,7 @@ double controlAngle(double error, bool windUp) {
   return pidOutput;
 }
 
+/** @brief Show angle, setpoint, active gains, thrust, and PID output on the LCD. */
 void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int thrustR) {
   lcd.clear();
 
@@ -137,6 +163,7 @@ void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int t
   lcd.print(pidOutput, 1);
 }
 
+/** @brief Start Serial, configure the MPU6050 and LCD. */
 void setup() {
   Serial.begin(9600);
   pinMode(R_ESC_PIN, OUTPUT);
@@ -159,6 +186,10 @@ void setup() {
   delay(2000); // Give the prop time to start spinning
 }
 
+/**
+ * @brief Control loop: read inputs, run the PID, set ESC thrust, and
+ *        refresh the LCD every 500 ms.
+ */
 void loop() {
   checkPIDSettings();
   updatePIDTerms();

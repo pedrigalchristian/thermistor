@@ -1,3 +1,16 @@
+/**
+ * @file main-finalproj.cpp
+ * @brief Two-fan beam balancer with a tunable PID controller
+ *        (PlatformIO env: finalproj, Arduino Mega).
+ *
+ * A beam pivots in the middle with a fan at each end. An MPU6050 measures
+ * the beam angle, and a PID controller drives the fans differentially to
+ * hold the angle set on a potentiometer. Each PID term can be switched on
+ * or off and tuned live with its own potentiometer; the LCD shows the angle,
+ * gains, fan speeds, and controller output.
+ *
+ * @author Christian Pedrigal
+ */
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
@@ -29,12 +42,14 @@
 #define SW3_PIN 52     // D-term toggle switch
 #define SW4_PIN 53     // Desired position vs. GO_HOME toggle switch
 
+/// Print a label, a value, and a delimiter on one Serial line.
 #define printt(str, var, dlim) \
     Serial.print(str); \
     Serial.print(var); \
     Serial.print(dlim)
 ;
 
+// Setpoint-change detection and moving-average window
 #define ANGLE_RESOLUTION_DIGITS 3
 #define ANGLE_RESOLUTION_TOLERANCE 2
 #define CIRCULAR_ARRAY_SIZE 5
@@ -71,24 +86,32 @@ int idx = 0;
 
 bool hasDesiredAngleChanged;
 
+/** @brief Read the P, I, and D toggle switches into useP/useI/useD. */
 void checkPIDSettings() {
   useP = digitalRead(SW1_PIN) == HIGH;
   useI = digitalRead(SW2_PIN) == HIGH;
   useD = digitalRead(SW3_PIN) == HIGH;
 }
 
+/** @brief Scale the three gain potentiometers onto 0..max_P, max_I, max_D. */
 void updatePIDTerms() {
   P_term = analogRead(POT1_PIN) / ANALOG_MAX * max_P;
   I_term = analogRead(POT2_PIN) / ANALOG_MAX * max_I;
   D_term = analogRead(POT3_PIN) / ANALOG_MAX * max_D;
 }
 
+/** @brief Beam angle in degrees from the accelerometer (atan2 of y and z). */
 double getCurrentAngle() {
   sensors_event_t a, g, temp;
   mpu.getEvent(&a, &g, &temp);
   return atan2(a.acceleration.y, a.acceleration.z) * 180 / PI;
 }
 
+/**
+ * @brief Target angle in degrees.
+ * @return 0 when the home switch is on, otherwise the setpoint potentiometer
+ *         mapped onto the allowed angle range.
+ */
 double getDesiredAngle() {
   if (digitalRead(SW4_PIN) == HIGH) {
     return 0; // The MPU knows what 0 angle is without intervention
@@ -97,6 +120,12 @@ double getDesiredAngle() {
   }
 }
 
+/**
+ * @brief One PID step using whichever terms are enabled.
+ * @param error Desired minus current angle (degrees)
+ * @param flushWindup If true, reset the integral (used when the setpoint changes)
+ * @return Controller output
+ */
 double controlAngle(double error, bool flushWindup) {
   if (useI) {
     integral += error;
@@ -117,11 +146,19 @@ double controlAngle(double error, bool flushWindup) {
   return pidOutput;
 }
 
+/** @brief Clamp the PID output to +/-PWM_MAX. */
 int calculatePWM(double pidOutput) {
   // Ensure PWM value is within 0-255 range
   return constrain((int)(pidOutput), -PWM_MAX, PWM_MAX); // TODO: Change 200 to values
 }
 
+/**
+ * @brief Split a signed PWM command between the two fans around a base speed.
+ * @param output Two-element array that receives {right, left} PWM
+ * @param pwmOutput Signed command from calculatePWM()
+ * @param basePwm Speed both fans run at when the command is 0
+ * @return `output`, each value clamped to PWM_SOFT_MIN..PWM_MAX
+ */
 float* calculateDifferentialPWM(float output[], double pwmOutput, float basePwm) {
     // float* output = (float*)malloc(sizeof(float) * 2); // Dynamically allocate array of 2 integers
     
@@ -134,6 +171,9 @@ float* calculateDifferentialPWM(float output[], double pwmOutput, float basePwm)
     return output;
 }
 
+/**
+ * @brief Store `val` at `idx` in a circular buffer and return the buffer mean.
+ */
 float getMovingAverage(float array[], int idx, float val, int arrSize) {
   
   array[idx] = val;
@@ -142,6 +182,7 @@ float getMovingAverage(float array[], int idx, float val, int arrSize) {
   return sum / arrSize;
 }
 
+/** @brief Show angle, setpoint, active gains, fan RPM, and PID output on the 20x4 LCD. */
 void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int commandedRPML, int commandedRPMR) {
   lcd.clear();
 
@@ -173,6 +214,7 @@ void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int c
   lcd.print(pidOutput, 1);
 }
 
+/** @brief Start Serial, configure the MPU6050 and LCD. */
 void setup() {
   Serial.begin(9600);
   pinMode(L_FAN_PIN, OUTPUT);
@@ -192,6 +234,10 @@ void setup() {
   lcd.backlight();
 }
 
+/**
+ * @brief Control loop (about 10 Hz): read inputs, run the PID, drive the
+ *        fans, and refresh the LCD.
+ */
 void loop() {
 
   idx = idx % CIRCULAR_ARRAY_SIZE;

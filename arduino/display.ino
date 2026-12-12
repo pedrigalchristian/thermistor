@@ -1,7 +1,12 @@
+/**
+ * @file display.ino
+ * @brief "Hello, world!" test for the 20x4 I2C LCD at address 0x27.
+ */
 #include <LiquidCrystal_I2C.h>
 
 LiquidCrystal_I2C lcd(0x27,20,4);  // set the LCD address to 0x27 for a 16 chars and 2 line display
 
+/** @brief Start the LCD and print a test message on all four rows. */
 void setup()
 {
   lcd.init();                      // initialize the lcd 
@@ -18,6 +23,7 @@ void setup()
 }
 
 
+/** @brief Unused. */
 void loop()
 {
 }

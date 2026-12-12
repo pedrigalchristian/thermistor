@@ -1,3 +1,10 @@
+/**
+ * @file DAC_Arduino_LCD.ino
+ * @brief Read a TMP36 temperature sensor and show volts, C, and F on a 20x4
+ *        LCD and the serial monitor, three times per second.
+ *
+ * Based on Adafruit's TMP36 example; see the credits below.
+ */
 //Original code from Adafruit
 //Modified by Alexander Toorres on 1.20.24
 //Debugging assistance provided by ChatGPT 4.0

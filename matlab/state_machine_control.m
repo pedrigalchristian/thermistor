@@ -1,4 +1,11 @@
 %% state_machine_control.m
+% STATE_MACHINE_CONTROL  Simulate bang-bang heater control with LED states.
+%
+%   Runs state_machine_control_simulink.slx, where the heater switches on
+%   and off around three thresholds above ambient (T1 too cold, T2 desired,
+%   T3 too hot) and green/yellow/red LEDs report the band. Plots the LED and
+%   heater states and the temperature, and saves
+%   State-Machine-Control-Plot.jpg.
 
 close all; clear; clc;
 

@@ -1,3 +1,13 @@
+/**
+ * @file PWM_Control.ino
+ * @brief Proportional temperature control of a heater with slow software PWM.
+ *
+ * Reads a TMP36 sensor and, when the mode switch is HIGH, sets a duty cycle
+ * of Kp * (setpoint - temperature), clamped to 0-100 %. The heater pin is
+ * toggled over a 20 s period to apply that duty cycle without blocking. The
+ * LCD and serial monitor show the setpoint, temperature, duty cycle, and
+ * mode. Manual mode is not implemented yet.
+ */
 #include <LiquidCrystal_I2C.h>
 #include <Wire.h>
 
@@ -22,6 +32,7 @@ bool pwmState = LOW;
 const long updateInterval = 667;  // Update interval in milliseconds
 unsigned long lastUpdateTime = 0;
 
+/** @brief Start Serial and the LCD, and set the heater and switch pins. */
 void setup() {
   Serial.begin(9600);
   lcd.init();
@@ -30,6 +41,10 @@ void setup() {
   pinMode(controlSwitchPin, INPUT); // Set control switch pin as input
 }
 
+/**
+ * @brief Every 667 ms read the temperature, update the duty cycle and
+ *        displays, and toggle the heater pin to match the duty cycle.
+ */
 void loop() {
   unsigned long currentMillis = millis();
 

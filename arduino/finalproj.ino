@@ -1,3 +1,13 @@
+/**
+ * @file finalproj.ino
+ * @brief First Arduino IDE draft of the two-fan beam balancer.
+ *
+ * @warning Unfinished draft that does not compile (missing semicolons, an
+ *          invalid malloc, and undeclared pwmValueL/pwmValueR). The working
+ *          version is src/main-finalproj.cpp.
+ *
+ * @author Christian Pedrigal
+ */
 #include <Wire.h>
 #include <Adafruit_Sensor.h>
 #include <Adafruit_MPU6050.h>
@@ -29,6 +39,7 @@ double integral = 0.0; // Integral of error
 double P_term = 0.0, I_term = 0.0, D_term = 0.0; // PID terms
 bool useP = false, useI = false, useD = false; // Flags for PID usage
 
+/** @brief Start Serial, configure the MPU6050 and LCD. */
 void setup() {
   Serial.begin(9600);
   pinMode(L_FAN_PIN, OUTPUT);
@@ -48,6 +59,7 @@ void setup() {
   lcd.backlight();
 }
 
+/** @brief Read inputs, run the PID, drive the fans, and refresh the LCD. */
 void loop() {
   checkPIDSettings();
   updatePIDTerms();
@@ -85,24 +97,28 @@ void loop() {
   delay(500);
 }
 
+/** @brief Read the P, I, and D toggle switches. */
 void checkPIDSettings() {
   useP = digitalRead(SW1_PIN) == HIGH;
   useI = digitalRead(SW2_PIN) == HIGH;
   useD = digitalRead(SW3_PIN) == HIGH;
 }
 
+/** @brief Scale the gain potentiometers onto 0..max_P, max_I, max_D. */
 void updatePIDTerms() {
   P_term = analogRead(POT1_PIN) / 1023.0 * max_P;
   I_term = analogRead(POT2_PIN) / 1023.0 * max_I;
   D_term = analogRead(POT3_PIN) / 1023.0 * max_D;
 }
 
+/** @brief Beam angle in degrees from the accelerometer. */
 double getCurrentAngle() {
   sensors_event_t a, g, temp;
   mpu.getEvent(&a, &g, &temp);
   return atan2(a.acceleration.y, a.acceleration.z) * 180 / PI;
 }
 
+/** @brief Target angle: 0 when the home switch is on, else from the setpoint pot. */
 double getDesiredAngle() {
   if (digitalRead(SW4_PIN) == HIGH) {
     return 0; // The MPU knows what 0 angle is without intervention
@@ -111,6 +127,7 @@ double getDesiredAngle() {
   }
 }
 
+/** @brief One PID step using whichever terms are enabled. */
 double controlAngle(double error) {
   if (useI) {
     integral += error;
@@ -129,11 +146,13 @@ double controlAngle(double error) {
   return pidOutput;
 }
 
+/** @brief Offset the PID output by the minimum fan PWM (90) and clamp to 0-255. */
 int calculatePWM(double pidOutput) {
   // Ensure PWM value is within 0-255 range
   return constrain((int)(90 + pidOutput), 0, 255); // 90 = MIN_PWM to actuate
 }
 
+/** @brief Split a PWM command between the two fans around a base speed. */
 float* calculateDifferentialPWM(double pwmOutput, float basePwm) {
   float* output = malloc(sizeof(*float * 2)); // Dynamically allocate array of 2 integers
   output[0] = basePwm + pwmOutput/2;
@@ -141,6 +160,7 @@ float* calculateDifferentialPWM(double pwmOutput, float basePwm) {
   return output
 }
 
+/** @brief Show angle, setpoint, gains, fan RPM, and PID output on the LCD. */
 void updateLCD(double currentAngle, double desiredAngle, double pidOutput, int commandedRPML, int commandedRPMR) {
   lcd.clear();
 
