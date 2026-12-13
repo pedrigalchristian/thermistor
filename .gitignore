@@ -25,3 +25,5 @@ TestResults.xml
 
 #Any DS Store
 *.DS_Store
+# Course deliverables (kept locally, not published)
+docs/deliverables/
